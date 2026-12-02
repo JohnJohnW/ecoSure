@@ -36,7 +36,7 @@ ecoSure provides comprehensive environmental intelligence through AI-powered ana
 
 * Node.js 20+ and npm
 * OpenAI API key
-* OpenAI Assistant ID (with configured vector store containing TERN resources and QLD legislation)
+* Optionally, an OpenAI vector store holding the knowledge base (TERN resources and QLD legislation)
 
 ### Installation
 
@@ -61,10 +61,13 @@ Edit `server/.env` and add your credentials:
 
 ```env
 OPENAI_API_KEY=sk-...
-ASSISTANT_ID=asst-...
+VECTOR_STORE_ID=vs_...   # optional, the knowledge base
+MODEL=gpt-5-mini
 PORT=3001
 STREAM_TIMEOUT_MS=120000
 ```
+
+The assessment instructions live in `server/instructions.md`.
 
 4. **Set up the web application**
 
@@ -144,7 +147,7 @@ graph TB
     end
     
     subgraph "Server Layer"
-        B -->|API Calls| C[OpenAI Assistants API]
+        B -->|API Calls| C[OpenAI Responses API]
         B -->|File Upload| D[Multer File Handler]
         D -->|Upload Files| C
     end
@@ -165,7 +168,7 @@ graph TB
     end
     
     B -->|SSE Stream| A
-    C -->|Thread Management| H[Thread Storage]
+    C -->|Conversation State| H[Conversations]
     
     style A fill:#4ade80
     style B fill:#60a5fa
@@ -238,6 +241,16 @@ npm run build
 
 The built files will be in `web/dist/`.
 
+## Deploying
+
+The web app is on GitHub Pages; the server needs somewhere to run.
+
+1. Deploy `server/` with the `render.yaml` blueprint in this repo (Render, New, Blueprint), or any Node 20 host. Set `OPENAI_API_KEY`, and `VECTOR_STORE_ID` if you have the knowledge base.
+2. In this repo's Settings, Secrets and variables, Actions, Variables, set `API_BASE_URL` to the server's URL.
+3. Re-run the Pages workflow. Until then the page builds as a demo that says it is not connected.
+
+The server only accepts browser requests from the origins in `ALLOWED_ORIGINS` and limits how many analyses one address can run, since every analysis is billed to the API key.
+
 ## Requirements
 
 ### System Requirements
@@ -249,7 +262,7 @@ The built files will be in `web/dist/`.
 ### API Requirements
 
 * OpenAI API key
-* OpenAI Assistant ID with configured vector store containing:
+* Optionally, a vector store (set as `VECTOR_STORE_ID`) containing:
   * TERN resources
   * Queensland biodiversity/conservation legislation
   * Threatened Species Index data
@@ -258,7 +271,7 @@ The built files will be in `web/dist/`.
 
 ### Backend
 * **Express.js** - Web server framework
-* **OpenAI SDK** - Assistants API integration
+* **OpenAI SDK** - Responses API with conversations and file search
 * **Multer** - File upload handling
 * **CORS** - Cross-origin resource sharing
 
