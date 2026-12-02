@@ -9,7 +9,11 @@ import Particles from "./components/Particles.jsx";
 import Ripples from "./components/Ripples.jsx";
 import BiomeSwitch from "./components/BiomeSwitch.jsx";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:3001";
+// The analysis server. A production build only has one if VITE_API_BASE_URL
+// was set when it was built; without it, the page says so instead of failing.
+const API_BASE = import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? "http://localhost:3001" : "");
+// Conversations on the Responses API have IDs like conv_...
+const isConversation = (id) => typeof id === "string" && id.startsWith("conv_");
 
 /* ---------- Local storage helpers (single thread) ---------- */
 const LS_THREAD_ID = "eco.assistant.threadId";
@@ -247,7 +251,7 @@ export default function App() {
   useEffect(() => { document.documentElement.setAttribute('data-biome', biome); saveBiome(biome); }, [biome]);
 
   useEffect(() => {
-    if (threadId && threadId.startsWith("thread_")) {
+    if (isConversation(threadId)) {
       fetchThreadMessages(threadId).then(setMessages).catch(err => setErrorMsg(String(err)));
     }
   }, [threadId]);
@@ -280,6 +284,10 @@ export default function App() {
   async function send() {
     const val = (inputRef.current?.value ?? draft) || "";
     if ((!val.trim() && files.length === 0) || isLoading) return;
+    if (!API_BASE) {
+      setErrorMsg("This copy of ecoSure is not connected to an analysis server. Run the server locally to try it; the README says how.");
+      return;
+    }
 
     const nowSec = Math.floor(Date.now()/1000);
     setIsLoading(true);
@@ -296,11 +304,11 @@ export default function App() {
       if (files.length > 0) {
         const form = new FormData();
         form.append("message", val);
-        if (threadId && threadId.startsWith('thread_')) form.append("threadId", threadId);
+        if (isConversation(threadId)) form.append("threadId", threadId);
         for (const f of files) form.append("files", f);
         resp = await fetch(`${API_BASE}/api/chat/stream`, { method: "POST", headers: { "Accept": "text/event-stream" }, body: form });
       } else {
-        const payload = threadId && threadId.startsWith('thread_') ? { message: val, threadId } : { message: val };
+        const payload = isConversation(threadId) ? { message: val, threadId } : { message: val };
         resp = await fetch(`${API_BASE}/api/chat/stream`, { method: "POST", headers: { "Content-Type": "application/json", "Accept": "text/event-stream" }, body: JSON.stringify(payload) });
       }
     } catch (e) { setIsLoading(false); setIsStreaming(false); setErrorMsg(`Network error: ${String(e)}`); return; }
@@ -400,7 +408,7 @@ export default function App() {
 
         <div className="print-header" aria-hidden="true">
           <div className="print-brand">
-            <img className="print-logo-img" src="/favicon.svg" alt="" />
+            <img className="print-logo-img" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
             <div className="print-text">
               <div className="print-title">ecoSure</div>
               <div className="print-sub">Environmental Advice Report</div>
@@ -417,6 +425,7 @@ export default function App() {
         </div>
 
         <div className="tag notice">Queensland, Australia only — may not apply outside QLD.</div>
+        {!API_BASE && <div className="tag notice">This demo is not connected to its analysis server, so it can show the interface but not analyse anything.</div>}
 
         {showComposer ? (
           <Glass className="composer" as="div" key="composer-pane">
@@ -492,7 +501,7 @@ export default function App() {
 
         <footer className="site-footer">
           <div className="footer-left">
-            <img className="footer-logo" src="/favicon.svg" alt="" />
+            <img className="footer-logo" src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" />
             <div className="footer-brand">ecoSure</div>
           </div>
           <div className="footer-meta">
